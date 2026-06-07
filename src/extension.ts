@@ -99,18 +99,23 @@ async function switchToModel(model: 'claude' | 'ollama') {
       'ollamaEndpoint',
       'http://localhost:11434'
     );
-    const ollamaModel = switcherConfig.get<string>('ollamaModel', 'neural-chat');
+    const ollamaModel = switcherConfig.get<string>('ollamaModel', 'mistral');
+    const maxTokens = switcherConfig.get<number>('maxOutputTokens', 32000);
 
     // Set Ollama environment variables
     newEnvVars = newEnvVars.filter(
-      (v) => v.name !== 'ANTHROPIC_AUTH_TOKEN' && v.name !== 'ANTHROPIC_API_KEY'
+      (v) =>
+        v.name !== 'ANTHROPIC_AUTH_TOKEN' &&
+        v.name !== 'ANTHROPIC_API_KEY' &&
+        v.name !== 'CLAUDE_CODE_MAX_OUTPUT_TOKENS'
     );
 
     newEnvVars.push(
       { name: 'ANTHROPIC_AUTH_TOKEN', value: 'ollama' },
       { name: 'ANTHROPIC_API_KEY', value: 'ollama' },
       { name: 'ANTHROPIC_BASE_URL', value: endpoint },
-      { name: 'ANTHROPIC_MODEL', value: ollamaModel }
+      { name: 'ANTHROPIC_MODEL', value: ollamaModel },
+      { name: 'CLAUDE_CODE_MAX_OUTPUT_TOKENS', value: maxTokens.toString() }
     );
   } else {
     // Remove Ollama environment variables for Claude API

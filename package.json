@@ -36,8 +36,13 @@
         },
         "claude-code-switcher.ollamaModel": {
           "type": "string",
-          "default": "neural-chat",
+          "default": "mistral",
           "description": "Ollama model name to use"
+        },
+        "claude-code-switcher.maxOutputTokens": {
+          "type": "number",
+          "default": 32000,
+          "description": "Maximum output tokens for Claude Code responses (increase if hitting token limits)"
         }
       }
     }
