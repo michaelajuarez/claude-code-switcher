@@ -12,9 +12,24 @@ A VSCode extension that provides a simple way to switch Claude Code's AI backend
 
 ## Installation
 
-1. Clone this repo
-2. Run `npm install`
-3. Press `F5` to open in debug mode (VSCode Extension Host window)
+### From Source (Development)
+```bash
+git clone <this-repo>
+cd claude-code-switcher
+npm install
+npm run compile
+```
+
+Then in VSCode:
+1. Open Extensions sidebar
+2. Click "Install from VSIX..."
+3. Select `./claude-code-switcher.vsix`
+
+Or press `F5` to run in debug mode.
+
+### Prerequisites
+- VSCode with Claude Code extension installed
+- Ollama running locally (for local model support)
 
 ## Usage
 
@@ -28,36 +43,28 @@ Click the status bar button in the bottom right (shows `☁️ Claude` or `🖥�
 
 ## Configuration
 
-Open VSCode settings and search for "claude-code-switcher":
+Open VSCode settings (`Cmd+,` / `Ctrl+,`) and search for "claude-code-switcher":
 
-- **activeModel** — `claude` or `ollama` (default: `claude`)
 - **ollamaEndpoint** — URL of your Ollama server (default: `http://localhost:11434`)
 - **ollamaModel** — Which Ollama model to use (default: `neural-chat`)
 
-## How It Works (Currently)
+## How It Works
 
-The extension provides the UI and settings management. However, **actually switching Claude Code's backend** requires one of the following approaches:
+Claude Code reads environment variables from `claudeCode.environmentVariables` in VSCode settings. The switcher modifies these settings directly:
 
-### Option 1: Proxy Server (Recommended for now)
-Create a local HTTP proxy that:
-- Listens on a custom port
-- Routes requests to either Claude API or Ollama based on configuration
-- Claude Code would need to be configured to use this proxy
+**When switching to Ollama:**
+```json
+"claudeCode.environmentVariables": [
+  { "name": "ANTHROPIC_AUTH_TOKEN", "value": "ollama" },
+  { "name": "ANTHROPIC_API_KEY", "value": "ollama" },
+  { "name": "ANTHROPIC_BASE_URL", "value": "http://localhost:11434" },
+  { "name": "ANTHROPIC_MODEL", "value": "neural-chat" }
+]
+```
 
-### Option 2: Claude Code Extension Integration
-- Investigate if Claude Code's extension exposes any settings or environment variables
-- May require changes to Claude Code itself
-
-### Option 3: VSCode Settings Override
-- If Claude Code respects certain VSCode settings or environment variables
-- We could modify them when the toggle is activated
-
-## Next Steps
-
-1. **Research Claude Code's architecture** — How does it determine which API to call?
-2. **Implement backend switching** — Choose an approach above and implement it
-3. **Test with Ollama** — Verify both local and cloud models work
-4. **Add model selection** — Let users pick which Ollama model to use
+**When switching to Claude API:**
+- Removes the `ANTHROPIC_*` environment variables
+- Claude Code automatically uses its default Claude API configuration
 
 ## Development
 

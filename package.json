@@ -46,12 +46,12 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "pretest": "npm run compile",
-    "test": "node ./out/test/runTest.js"
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.x",
     "@types/vscode": "^1.80.0",
-    "typescript": "^5.x"
+    "typescript": "^5.x",
+    "@vscode/vsce": "^2.x"
   }
 }

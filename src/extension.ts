@@ -2,6 +2,11 @@ import * as vscode from 'vscode';
 
 let statusBarButton: vscode.StatusBarItem;
 
+interface EnvironmentVariable {
+  name: string;
+  value: string;
+}
+
 export function activate(context: vscode.ExtensionContext) {
   // Create status bar button
   statusBarButton = vscode.window.createStatusBarItem(
@@ -27,10 +32,7 @@ export function activate(context: vscode.ExtensionContext) {
   updateStatusBar();
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (
-        e.affectsConfiguration('claude-code-switcher.activeModel') ||
-        e.affectsConfiguration('claude-code-switcher')
-      ) {
+      if (e.affectsConfiguration('claudeCode.environmentVariables')) {
         updateStatusBar();
       }
     })
@@ -38,10 +40,9 @@ export function activate(context: vscode.ExtensionContext) {
 }
 
 function updateStatusBar() {
-  const config = vscode.workspace.getConfiguration('claude-code-switcher');
-  const activeModel = config.get<string>('activeModel', 'claude');
+  const currentModel = detectCurrentModel();
 
-  if (activeModel === 'claude') {
+  if (currentModel === 'claude') {
     statusBarButton.text = '$(cloud) Claude';
     statusBarButton.tooltip = 'Click to switch to Ollama';
   } else {
@@ -52,17 +53,26 @@ function updateStatusBar() {
   statusBarButton.show();
 }
 
+function detectCurrentModel(): 'claude' | 'ollama' {
+  const claudeCodeConfig = vscode.workspace.getConfiguration('claudeCode');
+  const envVars = claudeCodeConfig.get<EnvironmentVariable[]>(
+    'environmentVariables',
+    []
+  );
+
+  const baseUrlVar = envVars.find((v) => v.name === 'ANTHROPIC_BASE_URL');
+  return baseUrlVar && baseUrlVar.value.includes('localhost') ? 'ollama' : 'claude';
+}
+
 async function toggleModel() {
-  const config = vscode.workspace.getConfiguration('claude-code-switcher');
-  const currentModel = config.get<string>('activeModel', 'claude');
+  const currentModel = detectCurrentModel();
   const newModel = currentModel === 'claude' ? 'ollama' : 'claude';
 
   await switchToModel(newModel);
 }
 
 async function switchModel() {
-  const config = vscode.workspace.getConfiguration('claude-code-switcher');
-  const currentModel = config.get<string>('activeModel', 'claude');
+  const currentModel = detectCurrentModel();
 
   const selection = await vscode.window.showQuickPick(['Claude', 'Ollama'], {
     placeHolder: `Current: ${currentModel === 'claude' ? 'Claude' : 'Ollama'}`,
@@ -70,54 +80,65 @@ async function switchModel() {
 
   if (!selection) return;
 
-  const newModel = selection.toLowerCase();
+  const newModel = selection.toLowerCase() as 'claude' | 'ollama';
   await switchToModel(newModel);
 }
 
 async function switchToModel(model: 'claude' | 'ollama') {
-  const config = vscode.workspace.getConfiguration('claude-code-switcher');
+  const claudeCodeConfig = vscode.workspace.getConfiguration('claudeCode');
+  const currentEnvVars = claudeCodeConfig.get<EnvironmentVariable[]>(
+    'environmentVariables',
+    []
+  );
 
-  // Update the setting
-  await config.update(
-    'activeModel',
-    model,
+  let newEnvVars = currentEnvVars.filter((v) => v.name !== 'ANTHROPIC_BASE_URL');
+
+  if (model === 'ollama') {
+    const switcherConfig = vscode.workspace.getConfiguration('claude-code-switcher');
+    const endpoint = switcherConfig.get<string>(
+      'ollamaEndpoint',
+      'http://localhost:11434'
+    );
+    const ollamaModel = switcherConfig.get<string>('ollamaModel', 'neural-chat');
+
+    // Set Ollama environment variables
+    newEnvVars = newEnvVars.filter(
+      (v) => v.name !== 'ANTHROPIC_AUTH_TOKEN' && v.name !== 'ANTHROPIC_API_KEY'
+    );
+
+    newEnvVars.push(
+      { name: 'ANTHROPIC_AUTH_TOKEN', value: 'ollama' },
+      { name: 'ANTHROPIC_API_KEY', value: 'ollama' },
+      { name: 'ANTHROPIC_BASE_URL', value: endpoint },
+      { name: 'ANTHROPIC_MODEL', value: ollamaModel }
+    );
+  } else {
+    // Remove Ollama environment variables for Claude API
+    newEnvVars = newEnvVars.filter(
+      (v) =>
+        v.name !== 'ANTHROPIC_AUTH_TOKEN' &&
+        v.name !== 'ANTHROPIC_API_KEY' &&
+        v.name !== 'ANTHROPIC_MODEL'
+    );
+  }
+
+  // Update VSCode settings
+  await claudeCodeConfig.update(
+    'environmentVariables',
+    newEnvVars,
     vscode.ConfigurationTarget.Global
   );
 
   // Show confirmation
   const modelName = model === 'claude' ? 'Claude API' : 'Ollama';
   vscode.window.showInformationMessage(
-    `Switched to ${modelName}. You may need to reload Claude Code extension.`
+    `Switched to ${modelName}. Claude Code will use the new configuration on next message.`
   );
 
-  // Attempt to apply the change to Claude Code
-  await applyModelSwitch(model);
-}
-
-async function applyModelSwitch(model: 'claude' | 'ollama') {
-  // This is where we implement the actual backend switching
-  // For now, we'll set environment variables and suggest reloading
-
-  if (model === 'ollama') {
-    const config = vscode.workspace.getConfiguration('claude-code-switcher');
-    const endpoint = config.get<string>('ollamaEndpoint', 'http://localhost:11434');
-    const modelName = config.get<string>('ollamaModel', 'neural-chat');
-
-    // Log for debugging
-    console.log(
-      `[Claude Code Switcher] Switching to Ollama at ${endpoint} using model ${modelName}`
-    );
-
-    // Store in workspace state for potential use by proxy or other mechanisms
-    const workspaceConfig = vscode.workspace.getConfiguration();
-    await workspaceConfig.update(
-      'claude-code-switcher.currentEndpoint',
-      endpoint,
-      vscode.ConfigurationTarget.Workspace
-    );
-  } else {
-    console.log(`[Claude Code Switcher] Switching to Claude API`);
-  }
+  console.log(
+    `[Claude Code Switcher] Switched to ${modelName}`,
+    newEnvVars.filter((v) => v.name.startsWith('ANTHROPIC'))
+  );
 }
 
 export function deactivate() {}
