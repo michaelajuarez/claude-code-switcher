@@ -129,11 +129,17 @@ async function switchToModel(model: 'claude' | 'ollama') {
     vscode.ConfigurationTarget.Global
   );
 
-  // Show confirmation
+  // Show confirmation with reload option
   const modelName = model === 'claude' ? 'Claude API' : 'Ollama';
-  vscode.window.showInformationMessage(
-    `Switched to ${modelName}. Claude Code will use the new configuration on next message.`
+  const action = await vscode.window.showInformationMessage(
+    `Switched to ${modelName}. Reload Claude Code to apply changes?`,
+    'Reload Now',
+    'Later'
   );
+
+  if (action === 'Reload Now') {
+    await vscode.commands.executeCommand('workbench.action.reloadWindow');
+  }
 
   console.log(
     `[Claude Code Switcher] Switched to ${modelName}`,
